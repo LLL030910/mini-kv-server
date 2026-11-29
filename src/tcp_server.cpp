@@ -70,6 +70,8 @@ UniqueFd TcpServer::accept_connection() {
         if (connfd == -1) {
             if (errno == EINTR) {
                 continue;
+            } else if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                return UniqueFd();
             }
             throw std::system_error(errno, std::generic_category(), "accept");
         }
@@ -88,3 +90,5 @@ UniqueFd TcpServer::accept_connection() {
         return client_fd;
     }
 }
+
+int TcpServer::listen_fd() const noexcept { return listen_fd_.get(); }
