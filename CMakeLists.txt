@@ -37,6 +37,16 @@ add_executable(test_tcp_server tests/test_tcp_server.cpp)
 add_executable(test_buffer tests/test_buffer.cpp)
 add_executable(test_kv_store tests/test_kv_store.cpp)
 add_executable(test_command_handler tests/test_command_handler.cpp)
+# day 7
+add_executable(test_nonblocking_socket tests/test_nonblocking_socket.cpp)
+add_executable(test_poll tests/test_poll.cpp)
+# day 8
+add_executable(test_poll_server tests/test_poll_server.cpp)
+add_executable(test_nonblocking_send tests/test_nonblocking_send.cpp)
+# day 9
+add_executable(test_epoll tests/test_epoll.cpp)
+add_executable(test_epoll_server tests/test_epoll_server.cpp)
+
 
 target_link_libraries(test_io_utils PRIVATE mini_kv_core)
 target_link_libraries(test_append_log PRIVATE mini_kv_core)
@@ -46,3 +56,13 @@ target_link_libraries(test_tcp_server PRIVATE mini_kv_core)
 target_link_libraries(test_buffer PRIVATE mini_kv_core)
 target_link_libraries(test_kv_store PRIVATE mini_kv_core)
 target_link_libraries(test_command_handler PRIVATE mini_kv_core)
+#day 7
+target_link_libraries(test_nonblocking_socket PRIVATE mini_kv_core)
+target_link_libraries(test_poll PRIVATE mini_kv_core)
+#day 8
+target_link_libraries(test_poll_server PRIVATE mini_kv_core)
+target_link_libraries(test_nonblocking_send PRIVATE mini_kv_core)
+#day 9
+target_link_libraries(test_epoll PRIVATE mini_kv_core)
+target_link_libraries(test_epoll_server PRIVATE mini_kv_core)
+
