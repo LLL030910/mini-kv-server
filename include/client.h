@@ -4,6 +4,7 @@
 #include "buffer.h"
 #include "unique_fd.h"
 
+#include <cstdint>
 #include <utility>
 
 struct Client {
@@ -15,6 +16,9 @@ struct Client {
     Buffer output_buffer;
 
     bool peer_eof = false;
+
+    // 记录已经注册到 epoll 中的事件掩码
+    std::uint32_t registered_events = 0;
 };
 
 #endif
