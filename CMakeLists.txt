@@ -15,6 +15,8 @@ add_library(mini_kv_core
     src/buffer.cpp
     src/kv_store.cpp
     src/command_handler.cpp
+    src/epoll_poller.cpp
+    src/channel.cpp
 )
 
 target_include_directories(mini_kv_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -46,6 +48,14 @@ add_executable(test_nonblocking_send tests/test_nonblocking_send.cpp)
 # day 9
 add_executable(test_epoll tests/test_epoll.cpp)
 add_executable(test_epoll_server tests/test_epoll_server.cpp)
+# day 10
+add_executable(test_epoll_et tests/test_epoll_et.cpp)
+add_executable(test_epoll_et_server tests/test_epoll_et_server.cpp)
+#day 11
+add_executable(test_epoll_poller tests/test_epoll_poller.cpp)
+add_executable(test_channel tests/test_channel.cpp)
+add_executable(test_reactor_basic tests/test_reactor_basic.cpp)
+
 
 
 target_link_libraries(test_io_utils PRIVATE mini_kv_core)
@@ -65,4 +75,11 @@ target_link_libraries(test_nonblocking_send PRIVATE mini_kv_core)
 #day 9
 target_link_libraries(test_epoll PRIVATE mini_kv_core)
 target_link_libraries(test_epoll_server PRIVATE mini_kv_core)
+#day 10
+target_link_libraries(test_epoll_et PRIVATE mini_kv_core)
+target_link_libraries(test_epoll_et_server PRIVATE mini_kv_core)
+#day 11
+target_link_libraries(test_epoll_poller PRIVATE mini_kv_core)
+target_link_libraries(test_channel PRIVATE mini_kv_core)
+target_link_libraries(test_reactor_basic PRIVATE mini_kv_core)
 
