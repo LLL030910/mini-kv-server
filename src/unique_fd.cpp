@@ -28,3 +28,10 @@ UniqueFd::~UniqueFd() noexcept {
 }
 
 int UniqueFd::get() const noexcept { return fd_; }
+
+void UniqueFd::reset() noexcept {
+    if (fd_ >= 0) {
+        close(fd_);
+        fd_ = -1;
+    }
+}

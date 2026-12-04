@@ -12,6 +12,7 @@ public:
     UniqueFd &operator=(UniqueFd &&other) noexcept;
 
     int get() const noexcept;
+    void reset() noexcept;
 
 private:
     int fd_;
