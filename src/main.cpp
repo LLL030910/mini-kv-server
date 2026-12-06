@@ -1,32 +1,36 @@
+#include "command_handler.h"
+#include "kv_store.h"
+#include "reactor_server.h"
 #include "unique_fd.h"
 #include <cassert>
-#include <fcntl.h>
 #include <iostream>
 
 int main() {
-    int raw1 = open("/dev/null", O_RDONLY);
-    int raw2 = open("/dev/null", O_RDONLY);
+    KVStore store;
 
-    assert(raw1 >= 0);
-    assert(raw2 >= 0);
+    ReactorServer server(8080);
 
-    UniqueFd fd1(raw1);
-    UniqueFd fd2(raw2);
+    server.set_message_callback([&store](TcpConnection &conn, Buffer &buffer) {
+        while (!conn.closed()) {
+            auto line = buffer.retrieve_line();
 
-    fd1 = std::move(fd1);
-    fd1 = std::move(fd2);
+            if (!line.has_value()) {
+                break;
+            }
 
-    // 验证资源所有权转移
-    assert(fd1.get() == raw2);
-    assert(fd2.get() == -1);
+            // 1：执行命令 调用 handle_command()
+            std::string response = handle_command(store, line.value());
 
-    // 验证 fd1 原来的资源已被关闭
-    errno = 0;
-    assert(fcntl(raw1, F_GETFD) == -1);
-    assert(errno == EBADF);
+            // 2：发送命令执行结果 调用 conn.send()
+            conn.send(response);
+        }
+    });
 
-    // 验证接管的资源仍然有效
-    assert(fcntl(raw2, F_GETFD) != -1);
+    server.start();
+
+    std::cout << "Reactor KV Server started\n";
+
+    server.run();
 
     return 0;
 }
