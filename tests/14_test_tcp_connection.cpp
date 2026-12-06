@@ -342,11 +342,104 @@ void test_half_close_with_pending_output() {
 
     std::cout << "PASS: half close with pending output\n";
 }
+
+void test_close_callback_once() {
+    EventLoop loop;
+
+    int fds[2];
+
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, fds) == -1) {
+        throw std::system_error(errno, std::generic_category(), "socketpair");
+    }
+
+    UniqueFd server(fds[0]);
+    UniqueFd client(fds[1]);
+
+    int close_count = 0;
+
+    {
+        TcpConnection conn(loop, std::move(server));
+
+        int old_fd = conn.fd();
+
+        conn.set_close_callback([&](TcpConnection &c) {
+            ++close_count;
+
+            assert(c.closed());
+            assert(!c.started());
+            assert(c.fd() == -1);
+            assert(!loop.has_channel(old_fd));
+        });
+
+        conn.start();
+
+        shutdown(client.get(), SHUT_WR);
+
+        loop.loop_once(1000);
+
+        assert(close_count == 1);
+        assert(conn.closed());
+        assert(loop.channel_count() == 0);
+
+        loop.loop_once(0);
+
+        assert(close_count == 1);
+    }
+
+    // TcpConnection 析构不会再次触发回调
+    assert(close_count == 1);
+
+    std::cout << "PASS: close callback once\n";
+}
+
+void test_destructor_without_close_callback() {
+    EventLoop loop;
+
+    int fds[2];
+
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, fds) == -1) {
+        throw std::system_error(errno, std::generic_category(), "socketpair");
+    }
+
+    UniqueFd server(fds[0]);
+    UniqueFd client(fds[1]);
+
+    int close_count = 0;
+
+    {
+        TcpConnection conn(loop, std::move(server));
+
+        conn.set_close_callback([&](TcpConnection &c) { ++close_count; });
+
+        // 7：调用 start()
+        conn.start();
+
+        // 8：验证 channel_count() == 1
+        assert(loop.channel_count() == 1);
+        assert(close_count == 0);
+    }
+
+    // 9：验证 close_count == 0
+    assert(close_count == 0);
+
+    // 10：验证 channel_count() == 0
+    assert(loop.channel_count() == 0);
+
+    // 11：在 client 端调用 recv()
+    char buf[1024];
+    ssize_t m = recv(client.get(), buf, sizeof(buf), 0);
+    // 验证返回 0，说明服务端 socket 已关闭
+    assert(m == 0);
+
+    std::cout << "PASS: destructor without close callback\n";
+}
 int main() {
-    // test_connection_read();
-    // test_connection_send();
-    // test_send_order();
-    // test_backpressure_recovery();
-    // test_connection_half_close();
+    test_connection_read();
+    test_connection_send();
+    test_send_order();
+    test_backpressure_recovery();
+    test_connection_half_close();
     test_half_close_with_pending_output();
+    test_close_callback_once();
+    test_destructor_without_close_callback();
 }
