@@ -3,17 +3,16 @@
 #include <iostream>
 #include <stdexcept>
 #include <sys/socket.h>
+#include <unistd.h>
 
 TcpConnection::TcpConnection(EventLoop &loop, UniqueFd fd)
     : loop_(loop), fd_(std::move(fd)), channel_(fd_.get()) {
     if (fd_.get() < 0) {
         throw std::invalid_argument("invalid connection fd");
     }
-
-    set_nonblocking(fd_.get());
 }
 
-TcpConnection::~TcpConnection() { handle_close(); }
+TcpConnection::~TcpConnection() { stop(); }
 
 void TcpConnection::start() {
     if (closed_)
@@ -25,6 +24,8 @@ void TcpConnection::start() {
 
     channel_.set_read_callback([this]() { this->handle_read(); });
     channel_.set_write_callback([this]() { this->handle_write(); });
+    channel_.set_close_callback([this]() { this->handle_close(); });
+    channel_.set_error_callback([this]() { this->handle_close(); });
 
     loop_.add_channel(channel_);
     started_ = true;
@@ -43,18 +44,28 @@ bool TcpConnection::closed() const noexcept { return closed_; }
 void TcpConnection::set_message_callback(MessageCallback cb) {
     message_callback_ = std::move(cb);
 }
+void TcpConnection::set_close_callback(CloseCallback cb) {
+    close_callback_ = std::move(cb);
+}
 
 void TcpConnection::handle_close() {
+    // 1. 检查是否已经关闭，防止重复关闭
     if (closed_)
         return;
 
-    // std::cerr << "[handle_close] peer_eof=" << peer_eof_
-    //           << ", pending=" << output_buffer_.readable_bytes()
-    //           << ", fd=" << fd_.get() << '\n';
-
+    // 2. 设置 closed_
     closed_ = true;
+
+    // 3. 调用 stop()，移除 Channel
     stop();
+
+    // 4. 通过 RAII 对象释放 socket
     fd_.reset();
+
+    // 5. 执行 close_callback_，通知上层服务器
+    if (close_callback_) {
+        close_callback_(*this);
+    }
 }
 
 void TcpConnection::handle_read() {
@@ -88,7 +99,7 @@ void TcpConnection::handle_read() {
                 std::cerr << "Client " << fd_.get() << " recv error: "
                           << std::generic_category().message(errno) << '\n';
                 handle_close();
-                break;
+                return;
             }
         }
     }
@@ -97,6 +108,9 @@ void TcpConnection::handle_read() {
     if (!input_buffer_.empty() && message_callback_) {
         message_callback_(*this, input_buffer_);
     }
+    // 在message_callback_中可能调用send,发送失败可能调用handle_close
+    if (closed_)
+        return;
     if (peer_eof_) {
         // 禁止继续监听读事件
         channel_.disable_reading();
@@ -197,7 +211,8 @@ void TcpConnection::send(const std::string &data) {
 
             if (n == 0) {
                 // 本次没有发送进展
-                break;
+                handle_close();
+                return;
             }
 
             if (errno == EINTR) {
@@ -208,7 +223,11 @@ void TcpConnection::send(const std::string &data) {
                 break;
             }
 
-            throw std::system_error(errno, std::generic_category(), "send");
+            std::cerr << "Client " << fd_.get() << " send error: "
+                      << std::generic_category().message(errno) << '\n';
+
+            handle_close();
+            return;
         }
     }
 
