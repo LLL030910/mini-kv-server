@@ -10,6 +10,7 @@
 class TcpConnection {
 public:
     using MessageCallback = std::function<void(TcpConnection &, Buffer &)>;
+    using CloseCallback = std::function<void(TcpConnection &)>;
 
     TcpConnection(EventLoop &loop, UniqueFd fd);
 
@@ -29,6 +30,7 @@ public:
     bool closed() const noexcept;
 
     void set_message_callback(MessageCallback cb);
+    void set_close_callback(CloseCallback cb);
     void send(const std::string &data);
 
     std::size_t pending_output_bytes() const;
@@ -39,6 +41,7 @@ private:
     void handle_close();
 
     MessageCallback message_callback_;
+    CloseCallback close_callback_;
 
     EventLoop &loop_;
     UniqueFd fd_;     // 管理连接 socket 的所有权
