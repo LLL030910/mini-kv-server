@@ -19,6 +19,8 @@ add_library(mini_kv_core
     src/channel.cpp
     src/event_loop.cpp
     src/acceptor.cpp
+    src/tcp_connection.cpp
+    src/reactor_server.cpp
 )
 
 target_include_directories(mini_kv_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -61,6 +63,10 @@ add_executable(test_reactor_basic tests/test_reactor_basic.cpp)
 add_executable(test_event_loop tests/test_event_loop.cpp)
 # day 13
 add_executable(test_acceptor tests/test_acceptor.cpp)
+# day 14
+add_executable(14_test_tcp_connection tests/14_test_tcp_connection.cpp)
+# day 15
+add_executable(15_test_reactor_server tests/15_test_reactor_server.cpp)
 
 
 
@@ -93,5 +99,37 @@ target_link_libraries(test_reactor_basic PRIVATE mini_kv_core)
 target_link_libraries(test_event_loop PRIVATE mini_kv_core)
 #day 13
 target_link_libraries(test_acceptor PRIVATE mini_kv_core)
+#day 14
+target_link_libraries(14_test_tcp_connection PRIVATE mini_kv_core)
+#day 15
+target_link_libraries(15_test_reactor_server PRIVATE mini_kv_core)
 
+add_test(
+    NAME reactor_server
+    COMMAND 15_test_reactor_server
+)
+add_test(
+    NAME tcp_connection
+    COMMAND 14_test_tcp_connection
+)
+add_test(
+    NAME acceptor
+    COMMAND test_acceptor
+)
+add_test(
+    NAME event_loop
+    COMMAND test_event_loop
+)
+add_test(
+    NAME reactor_basic
+    COMMAND test_reactor_basic
+)
+add_test(
+    NAME channel
+    COMMAND test_channel
+)
+add_test(
+    NAME epoll_poller
+    COMMAND test_epoll_poller
+)
 
