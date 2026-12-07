@@ -67,6 +67,9 @@ add_executable(test_acceptor tests/test_acceptor.cpp)
 add_executable(14_test_tcp_connection tests/14_test_tcp_connection.cpp)
 # day 15
 add_executable(15_test_reactor_server tests/15_test_reactor_server.cpp)
+# day 16
+add_executable(16_test_event_identity tests/16_test_event_identity.cpp)
+
 
 
 
@@ -103,6 +106,9 @@ target_link_libraries(test_acceptor PRIVATE mini_kv_core)
 target_link_libraries(14_test_tcp_connection PRIVATE mini_kv_core)
 #day 15
 target_link_libraries(15_test_reactor_server PRIVATE mini_kv_core)
+#day 16
+target_link_libraries(16_test_event_identity PRIVATE mini_kv_core)
+
 
 add_test(
     NAME reactor_server
@@ -131,5 +137,9 @@ add_test(
 add_test(
     NAME epoll_poller
     COMMAND test_epoll_poller
+)
+add_test(
+    NAME event_identity
+    COMMAND 16_test_event_identity
 )
 
