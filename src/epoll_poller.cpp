@@ -29,6 +29,18 @@ void EpollPoller::add(int fd, std::uint32_t events) {
                                 "epoll_ctl ADD");
     }
 }
+void EpollPoller::add(int fd, std::uint32_t events,
+                      std::uint64_t registration_id) {
+    epoll_event ev{};
+    // 2. 设置 events 和 data.u64
+    ev.events = events;
+    ev.data.u64 = registration_id;
+    // 调用 EPOLL_CTL_ADD
+    if (epoll_ctl(epfd_.get(), EPOLL_CTL_ADD, fd, &ev) == -1) {
+        throw std::system_error(errno, std::generic_category(),
+                                "epoll_ctl ADD");
+    }
+}
 
 void EpollPoller::modify(int fd, std::uint32_t events) {
     // 创建 epoll_event
@@ -36,6 +48,20 @@ void EpollPoller::modify(int fd, std::uint32_t events) {
     // 设置 events 和 data.fd
     ev.events = events;
     ev.data.fd = fd;
+    // 调用 EPOLL_CTL_MOD
+    if (epoll_ctl(epfd_.get(), EPOLL_CTL_MOD, fd, &ev) == -1) {
+        throw std::system_error(errno, std::generic_category(),
+                                "epoll_ctl MOD");
+    }
+}
+
+void EpollPoller::modify(int fd, std::uint32_t events,
+                         std::uint64_t registration_id) {
+    // 创建 epoll_event
+    epoll_event ev{};
+    // 设置 events 和 data.fd
+    ev.events = events;
+    ev.data.u64 = registration_id;
     // 调用 EPOLL_CTL_MOD
     if (epoll_ctl(epfd_.get(), EPOLL_CTL_MOD, fd, &ev) == -1) {
         throw std::system_error(errno, std::generic_category(),

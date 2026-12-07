@@ -17,8 +17,10 @@ public:
     EpollPoller &operator=(const EpollPoller &) = delete;
 
     void add(int fd, std::uint32_t events);
+    void add(int fd, std::uint32_t events, std::uint64_t registration_id);
 
     void modify(int fd, std::uint32_t events);
+    void modify(int fd, std::uint32_t events, std::uint64_t registration_id);
 
     void remove(int fd);
 
