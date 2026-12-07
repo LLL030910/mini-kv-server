@@ -1,15 +1,29 @@
 #include "event_loop.h"
+#include <iostream>
 #include <stdexcept>
 
 void EventLoop::add_channel(Channel &channel) {
+    // 1. 检查 fd 是否已经注册
     if (channels_.find(channel.fd()) != channels_.end()) {
         throw std::logic_error("channel already registered");
     }
-    channels_.emplace(channel.fd(), &channel);
+
+    // 2. 获取新的 generation
+    const std::uint32_t generation = next_generation_++;
+
+    // 3. 通过 make_token() 生成 token
+    std::uint64_t token = make_token(channel.fd(), generation);
+
+    // 4. 向 channels_ 插入 ChannelRegistration
+    channels_.emplace(channel.fd(), ChannelRegistration{&channel, generation});
+
     try {
-        poller_.add(channel.fd(), channel.events());
+        // 5. 调用三个参数版本的 poller_.add()
+        poller_.add(channel.fd(), channel.events(), token);
     } catch (...) {
+        // 6. 注册失败，删除 map 中的记录
         channels_.erase(channel.fd());
+        // 7. 重新抛出异常
         throw;
     }
 }
@@ -17,16 +31,17 @@ void EventLoop::add_channel(Channel &channel) {
 // 更新已经注册的 Channel 的监听事件
 void EventLoop::update_channel(Channel &channel) {
     auto it = channels_.find(channel.fd());
-    if (it == channels_.end() || it->second != &channel) {
+    if (it == channels_.end() || it->second.channel != &channel) {
         throw std::logic_error("update channel");
     }
-    poller_.modify(channel.fd(), channel.events());
+    std::uint64_t token = make_token(channel.fd(), it->second.generation);
+    poller_.modify(channel.fd(), channel.events(), token);
 }
 
 // 取消 epoll 监听并删除映射关系
 void EventLoop::remove_channel(Channel &channel) {
     auto it = channels_.find(channel.fd());
-    if (it == channels_.end() || it->second != &channel) {
+    if (it == channels_.end() || it->second.channel != &channel) {
         throw std::logic_error("remove channel");
     }
     poller_.remove(channel.fd());
@@ -50,20 +65,31 @@ int EventLoop::loop_once(int timeout_ms) {
     for (int i = 0; i < n; i++) {
         // 3. 获取当前 epoll_event
         const epoll_event &event = poller_.active_event(i);
-        // 4. 根据 event.data.fd 查找 Channel
-        auto it = channels_.find(event.data.fd);
-        // 5. 如果没有找到，continue
+        // 4. 通过event.data.u64获取token
+        std::uint64_t token = event.data.u64;
+        // 5. 提取token的低32位 fd
+        int fd = extract_fd(token);
+        // 6. 提取token的高32位 generation
+        std::uint32_t generation = extract_generation(token);
+        // 7. 根据 fd 查找 Channel
+        auto it = channels_.find(fd);
+        // 8. 如果没有找到，continue
         if (it == channels_.end())
             continue;
-        // 6. 获取 Channel 指针
-        Channel *channel = it->second;
-        // 7. 设置 Channel 的 revents_
+        // 9. 找到了但generation不一致
+        if (it->second.generation != generation) {
+            continue;
+        }
+
+        // 10. 获取 Channel 指针
+        Channel *channel = it->second.channel;
+        // 11. 设置 Channel 的 revents_
         channel->set_revents(event.events);
-        // 8. 调用 Channel::handle_event()
+        // 12. 调用 Channel::handle_event()
         channel->handle_event();
     }
 
-    // 9. 返回 epoll_wait 得到的就绪事件数量
+    // 返回 epoll_wait 得到的就绪事件数量
     return n;
 }
 
@@ -95,4 +121,17 @@ void EventLoop::loop() {
 void EventLoop::quit() {
     // 设置退出标志
     quit_ = true;
+}
+
+std::uint64_t EventLoop::make_token(int fd, std::uint32_t generation) noexcept {
+    uint64_t token = (static_cast<std::uint64_t>(generation) << 32) |
+                     static_cast<std::uint32_t>(fd);
+    return token;
+}
+int EventLoop::extract_fd(std::uint64_t token) noexcept {
+    std::uint64_t mask = 0xFFFFFFFFULL;
+    return static_cast<int>(mask & token);
+}
+std::uint32_t EventLoop::extract_generation(std::uint64_t token) noexcept {
+    return static_cast<std::uint32_t>(token >> 32);
 }
