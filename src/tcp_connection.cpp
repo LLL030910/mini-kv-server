@@ -10,6 +10,7 @@ TcpConnection::TcpConnection(EventLoop &loop, UniqueFd fd)
     if (fd_.get() < 0) {
         throw std::invalid_argument("invalid connection fd");
     }
+    set_nonblocking(fd_.get());
 }
 
 TcpConnection::~TcpConnection() { stop(); }
