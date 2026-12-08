@@ -3,13 +3,19 @@
 
 #include "channel.h"
 #include "epoll_poller.h"
+#include "unique_fd.h"
 
+#include <atomic>
 #include <cstdint>
+#include <mutex>
+#include <thread>
 #include <unordered_map>
 
 class EventLoop {
 public:
-    EventLoop() = default;
+    using Functor = std::function<void()>;
+
+    EventLoop();
     ~EventLoop() = default;
 
     EventLoop(const EventLoop &) = delete;
@@ -38,6 +44,15 @@ public:
 
     void quit();
 
+    void wakeup();
+
+    // 判断当前线程是否为 EventLoop 所属线程
+    bool is_in_loop_thread() const noexcept;
+
+    void run_in_loop(Functor cb);
+
+    void queue_in_loop(Functor cb);
+
 private:
     struct ChannelRegistration {
         Channel *channel;
@@ -54,8 +69,21 @@ private:
     static int extract_fd(std::uint64_t token) noexcept;
     static std::uint32_t extract_generation(std::uint64_t token) noexcept;
 
+    void handle_wakeup();
+    static int create_eventfd();
+
+    UniqueFd wakeup_fd_;     // eventfd
+    Channel wakeup_channel_; // 唤醒channel
+
     bool looping_ = false;
-    bool quit_ = false;
+    std::atomic<bool> quit_{false};
+
+    const std::thread::id thread_id_; // 记录记录 EventLoop 所属线程id
+
+    std::mutex mutex_;
+    std::vector<Functor> pending_functors_;
+
+    void do_pending_functors();
 };
 
 #endif

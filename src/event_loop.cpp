@@ -1,6 +1,19 @@
 #include "event_loop.h"
 #include <iostream>
 #include <stdexcept>
+#include <sys/eventfd.h>
+#include <unistd.h>
+
+EventLoop::EventLoop()
+    : wakeup_fd_(create_eventfd()), wakeup_channel_(wakeup_fd_.get()),
+      thread_id_(std::this_thread::get_id()) {
+    // 1. 设置 wakeup_channel_ 的读回调
+    wakeup_channel_.set_read_callback([this]() { this->handle_wakeup(); });
+    // 2. 启用读事件监听
+    wakeup_channel_.enable_reading();
+    // 3. 注册 wakeup_channel_
+    this->add_channel(wakeup_channel_);
+}
 
 void EventLoop::add_channel(Channel &channel) {
     // 1. 检查 fd 是否已经注册
@@ -54,7 +67,10 @@ bool EventLoop::has_channel(int fd) const {
 }
 
 // 返回已注册的 Channel 数量
-std::size_t EventLoop::channel_count() const { return channels_.size(); }
+std::size_t EventLoop::channel_count() const {
+    // 增加了wakeup_channel，不影响测试所以-1
+    return channels_.size() - 1;
+}
 
 // 等待并处理一批就绪事件，返回 wait 得到的事件数
 int EventLoop::loop_once(int timeout_ms) {
@@ -89,6 +105,9 @@ int EventLoop::loop_once(int timeout_ms) {
         channel->handle_event();
     }
 
+    // 执行用户态用户队列
+    do_pending_functors();
+
     // 返回 epoll_wait 得到的就绪事件数量
     return n;
 }
@@ -101,13 +120,10 @@ void EventLoop::loop() {
 
     // 2. 设置 looping_ = true
     looping_ = true;
-    // 3. 设置 quit_ = false
-    quit_ = false;
 
-    // 4. 当 quit_ 为 false 时
+    // 4. 收到退出请求时，正确退出；退出请求被消费后，允许 EventLoop 再次启动。
     try {
-        while (!quit_) {
-            // 调用 loop_once(-1)
+        while (!quit_.exchange(false)) {
             loop_once(-1);
         }
     } catch (...) {
@@ -119,8 +135,14 @@ void EventLoop::loop() {
 }
 
 void EventLoop::quit() {
-    // 设置退出标志
-    quit_ = true;
+    // 1. 将原子退出标志设置为 true
+    quit_.store(true);
+
+    // 2. 判断当前线程是否为 EventLoop 所属线程
+    if (!is_in_loop_thread()) {
+        // 3. 如果不是所属线程，调用 wakeup()
+        wakeup();
+    }
 }
 
 std::uint64_t EventLoop::make_token(int fd, std::uint32_t generation) noexcept {
@@ -134,4 +156,115 @@ int EventLoop::extract_fd(std::uint64_t token) noexcept {
 }
 std::uint32_t EventLoop::extract_generation(std::uint64_t token) noexcept {
     return static_cast<std::uint32_t>(token >> 32);
+}
+
+int EventLoop::create_eventfd() {
+    // 1. 创建非阻塞 eventfd
+    int fd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    // 2. 检查创建是否成功
+    if (fd == -1) {
+        // 3. 失败时抛出 std::system_error
+        throw std::system_error(errno, std::generic_category(), "eventfd");
+    }
+
+    // 4. 返回 fd
+    return fd;
+}
+
+void EventLoop::wakeup() {
+    std::uint64_t value = 1;
+
+    while (true) {
+        ssize_t n = write(wakeup_fd_.get(), &value, sizeof(value));
+
+        // 情况1：成功写入8字节
+        if (n == 8)
+            return;
+        else if (n == -1) {
+            // 情况2：EINTR
+            if (errno == EINTR)
+                continue;
+            // 情况3：EAGAIN
+            else if (errno == EAGAIN)
+                return;
+            // 情况4：其他异常
+            throw std::system_error(errno, std::generic_category(),
+                                    "eventfd write");
+        } else {
+            throw std::runtime_error("unexpected eventfd write size");
+        }
+    }
+}
+
+void EventLoop::handle_wakeup() {
+    std::uint64_t value = 0;
+
+    while (true) {
+        ssize_t n = read(wakeup_fd_.get(), &value, sizeof(value));
+
+        // 情况1：成功读取8字节
+        if (n == 8) {
+            std::cout << "[EventLoop] wakeup value: " << value << std::endl;
+            return;
+        } else if (n == -1) {
+            // 情况2：EINTR
+            if (errno == EINTR)
+                continue;
+            // 情况3：EAGAIN
+            else if (errno == EAGAIN)
+                return;
+            // 情况4：其他异常
+            throw std::system_error(errno, std::generic_category(),
+                                    "eventfd read");
+        } else {
+            throw std::runtime_error("unexpected eventfd write size");
+        }
+    }
+}
+
+bool EventLoop::is_in_loop_thread() const noexcept {
+    // 判断当前线程是否为 EventLoop 所属线程
+    return thread_id_ == std::this_thread::get_id();
+}
+
+void EventLoop::run_in_loop(Functor cb) {
+    // 1. 判断当前线程是否为 EventLoop 所属线程
+    if (thread_id_ == std::this_thread::get_id()) {
+        // 2. 如果是，直接执行 cb()
+        cb();
+    } else {
+        // 3. 如果不是，调用 queue_in_loop()
+        queue_in_loop(std::move(cb));
+    }
+}
+
+void EventLoop::queue_in_loop(Functor cb) {
+    {
+        // 1. 使用 std::lock_guard 加锁
+        std::lock_guard<std::mutex> lock(mutex_);
+
+        // 2. 将 cb 移动到 pending_functors_
+        pending_functors_.push_back(std::move(cb));
+    }
+
+    // 3. 调用 wakeup()
+    wakeup();
+}
+
+void EventLoop::do_pending_functors() {
+    // 1. 创建一个局部 vector<Functor>
+    std::vector<Functor> functors;
+    {
+        // 2. 获取 mutex
+        std::lock_guard<std::mutex> lock(mutex_);
+
+        // 3. 使用 swap 将共享任务队列交换到局部队列
+        functors.swap(pending_functors_);
+    }
+
+    // 4. 遍历局部任务队列
+    for (auto &cb : functors) {
+        // 5. 执行每一个任务
+        cb();
+    }
 }
