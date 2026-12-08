@@ -69,7 +69,10 @@ add_executable(14_test_tcp_connection tests/14_test_tcp_connection.cpp)
 add_executable(15_test_reactor_server tests/15_test_reactor_server.cpp)
 # day 16
 add_executable(16_test_event_identity tests/16_test_event_identity.cpp)
-
+# day 17
+add_executable(17_test_eventfd tests/17_test_eventfd.cpp)
+add_executable(17_test_event_loop_wakeup tests/17_test_event_loop_wakeup.cpp)
+add_executable(17_test_event_loop_tasks tests/17_test_event_loop_tasks.cpp)
 
 
 
@@ -108,6 +111,10 @@ target_link_libraries(14_test_tcp_connection PRIVATE mini_kv_core)
 target_link_libraries(15_test_reactor_server PRIVATE mini_kv_core)
 #day 16
 target_link_libraries(16_test_event_identity PRIVATE mini_kv_core)
+#day 17
+target_link_libraries(17_test_eventfd PRIVATE mini_kv_core)
+target_link_libraries(17_test_event_loop_wakeup PRIVATE mini_kv_core)
+target_link_libraries(17_test_event_loop_tasks PRIVATE mini_kv_core)
 
 
 add_test(
@@ -141,5 +148,17 @@ add_test(
 add_test(
     NAME event_identity
     COMMAND 16_test_event_identity
+)
+add_test(
+    NAME eventfd
+    COMMAND 17_test_eventfd
+)
+add_test(
+    NAME event_loop_wakeup
+    COMMAND 17_test_event_loop_wakeup
+)
+add_test(
+    NAME test_event_loop_tasks
+    COMMAND 17_test_event_loop_tasks
 )
 
