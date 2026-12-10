@@ -22,6 +22,7 @@ add_library(mini_kv_core
     src/tcp_connection.cpp
     src/reactor_server.cpp
     src/event_loop_thread
+    src/event_loop_thread_pool
 )
 
 target_include_directories(mini_kv_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -76,6 +77,9 @@ add_executable(17_test_event_loop_wakeup tests/17_test_event_loop_wakeup.cpp)
 add_executable(17_test_event_loop_tasks tests/17_test_event_loop_tasks.cpp)
 # day 18
 add_executable(18_test_event_loop_thread tests/18_test_event_loop_thread.cpp)
+# day 19
+add_executable(19_test_event_loop_thread_pool tests/19_test_event_loop_thread_pool.cpp)
+
 
 
 
@@ -120,7 +124,8 @@ target_link_libraries(17_test_event_loop_wakeup PRIVATE mini_kv_core)
 target_link_libraries(17_test_event_loop_tasks PRIVATE mini_kv_core)
 #day 18
 target_link_libraries(18_test_event_loop_thread PRIVATE mini_kv_core)
-
+#day 19
+target_link_libraries(19_test_event_loop_thread_pool PRIVATE mini_kv_core)
 
 add_test(
     NAME reactor_server
@@ -169,5 +174,9 @@ add_test(
 add_test(
     NAME test_event_loop_thread
     COMMAND 18_test_event_loop_thread
+)
+add_test(
+    NAME test_event_loop_thread_pool
+    COMMAND 19_test_event_loop_thread_pool
 )
 
