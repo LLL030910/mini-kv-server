@@ -49,6 +49,9 @@ public:
     // 判断当前线程是否为 EventLoop 所属线程
     bool is_in_loop_thread() const noexcept;
 
+    // 通过调用is_in_loop_thread是否返回
+    void assert_in_loop_thread() const;
+
     void run_in_loop(Functor cb);
 
     void queue_in_loop(Functor cb);
@@ -76,14 +79,14 @@ private:
     Channel wakeup_channel_; // 唤醒channel
 
     bool looping_ = false;
-    std::atomic<bool> quit_{false};
+    std::atomic<bool> quit_{false}; // 保证多个线程互斥操作
 
     const std::thread::id thread_id_; // 记录记录 EventLoop 所属线程id
 
-    std::mutex mutex_;
-    std::vector<Functor> pending_functors_;
+    std::mutex mutex_;                      // 互斥访问任务队列
+    std::vector<Functor> pending_functors_; // 任务队列
 
-    void do_pending_functors();
+    void do_pending_functors(); // 每次遍历完events数组后检查执行任务队列
 };
 
 #endif

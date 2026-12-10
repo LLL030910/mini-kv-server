@@ -16,6 +16,7 @@ EventLoop::EventLoop()
 }
 
 void EventLoop::add_channel(Channel &channel) {
+    assert_in_loop_thread();
     // 1. 检查 fd 是否已经注册
     if (channels_.find(channel.fd()) != channels_.end()) {
         throw std::logic_error("channel already registered");
@@ -43,6 +44,7 @@ void EventLoop::add_channel(Channel &channel) {
 
 // 更新已经注册的 Channel 的监听事件
 void EventLoop::update_channel(Channel &channel) {
+    assert_in_loop_thread();
     auto it = channels_.find(channel.fd());
     if (it == channels_.end() || it->second.channel != &channel) {
         throw std::logic_error("update channel");
@@ -53,6 +55,7 @@ void EventLoop::update_channel(Channel &channel) {
 
 // 取消 epoll 监听并删除映射关系
 void EventLoop::remove_channel(Channel &channel) {
+    assert_in_loop_thread();
     auto it = channels_.find(channel.fd());
     if (it == channels_.end() || it->second.channel != &channel) {
         throw std::logic_error("remove channel");
@@ -63,17 +66,20 @@ void EventLoop::remove_channel(Channel &channel) {
 
 // 判断 fd 是否已经注册
 bool EventLoop::has_channel(int fd) const {
+    assert_in_loop_thread();
     return channels_.find(fd) != channels_.end();
 }
 
 // 返回已注册的 Channel 数量
 std::size_t EventLoop::channel_count() const {
+    assert_in_loop_thread();
     // 增加了wakeup_channel，不影响测试所以-1
     return channels_.size() - 1;
 }
 
 // 等待并处理一批就绪事件，返回 wait 得到的事件数
 int EventLoop::loop_once(int timeout_ms) {
+    assert_in_loop_thread();
     // 1. 调用 poller_.wait() 获取就绪事件数量
     int n = poller_.wait(timeout_ms);
 
@@ -113,6 +119,7 @@ int EventLoop::loop_once(int timeout_ms) {
 }
 
 void EventLoop::loop() {
+    assert_in_loop_thread();
     // 1. 检查 looping_，防止重复进入事件循环
     if (looping_) {
         throw std::logic_error("EventLoop is already running");
@@ -204,7 +211,7 @@ void EventLoop::handle_wakeup() {
 
         // 情况1：成功读取8字节
         if (n == 8) {
-            std::cout << "[EventLoop] wakeup value: " << value << std::endl;
+            // std::cout << "[EventLoop] wakeup value: " << value << std::endl;
             return;
         } else if (n == -1) {
             // 情况2：EINTR
@@ -217,7 +224,7 @@ void EventLoop::handle_wakeup() {
             throw std::system_error(errno, std::generic_category(),
                                     "eventfd read");
         } else {
-            throw std::runtime_error("unexpected eventfd write size");
+            throw std::runtime_error("unexpected eventfd read size");
         }
     }
 }
@@ -229,7 +236,7 @@ bool EventLoop::is_in_loop_thread() const noexcept {
 
 void EventLoop::run_in_loop(Functor cb) {
     // 1. 判断当前线程是否为 EventLoop 所属线程
-    if (thread_id_ == std::this_thread::get_id()) {
+    if (is_in_loop_thread()) {
         // 2. 如果是，直接执行 cb()
         cb();
     } else {
@@ -267,4 +274,10 @@ void EventLoop::do_pending_functors() {
         // 5. 执行每一个任务
         cb();
     }
+}
+
+void EventLoop::assert_in_loop_thread() const {
+    if (is_in_loop_thread())
+        return;
+    throw std::logic_error("EventLoop accessed from non-owner thread");
 }
