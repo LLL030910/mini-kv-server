@@ -171,10 +171,10 @@ void test_eventfd_epoll_accumulate() {
 }
 
 int main() {
-    // test_eventfd_basic();
-    // test_eventfd_accumulate();
-    // test_eventfd_nonblocking();
-    // test_eventfd_semaphore();
+    test_eventfd_basic();
+    test_eventfd_accumulate();
+    test_eventfd_nonblocking();
+    test_eventfd_semaphore();
     test_eventfd_epoll_wakeup();
     test_eventfd_epoll_accumulate();
 }
