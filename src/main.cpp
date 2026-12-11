@@ -8,7 +8,7 @@
 int main() {
     KVStore store;
 
-    ReactorServer server(8080);
+    ReactorServer server(8080, 3);
 
     server.set_message_callback([&store](TcpConnection &conn, Buffer &buffer) {
         while (!conn.closed()) {
