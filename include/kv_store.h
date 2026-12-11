@@ -1,6 +1,7 @@
 #ifndef KV_STORE_H
 #define KV_STORE_H
 
+#include <mutex>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -20,6 +21,9 @@ public:
     std::size_t size() const;
 
 private:
+    mutable std::mutex mutex_; // 这个成员在 const 成员函数中也可以被修改
+
+    // key、value
     std::unordered_map<std::string, std::string> data_;
 };
 
