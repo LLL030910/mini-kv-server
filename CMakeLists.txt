@@ -79,8 +79,13 @@ add_executable(17_test_event_loop_tasks tests/17_test_event_loop_tasks.cpp)
 add_executable(18_test_event_loop_thread tests/18_test_event_loop_thread.cpp)
 # day 19
 add_executable(19_test_event_loop_thread_pool tests/19_test_event_loop_thread_pool.cpp)
-
-
+# day 20
+add_executable(20_test_reactor_server tests/20_test_reactor_server.cpp)
+# day 21
+add_executable(21_test_atomic tests/21_test_atomic.cpp)
+add_executable(21_test_lock_performance tests/21_test_lock_performance.cpp)
+add_executable(21_test_shared_mutex tests/21_test_shared_mutex.cpp)
+add_executable(21_test_kv_store_concurrent tests/21_test_kv_store_concurrent.cpp)
 
 
 
@@ -126,6 +131,14 @@ target_link_libraries(17_test_event_loop_tasks PRIVATE mini_kv_core)
 target_link_libraries(18_test_event_loop_thread PRIVATE mini_kv_core)
 #day 19
 target_link_libraries(19_test_event_loop_thread_pool PRIVATE mini_kv_core)
+#day 20
+target_link_libraries(20_test_reactor_server PRIVATE mini_kv_core)
+#day 21
+target_link_libraries(21_test_atomic PRIVATE mini_kv_core)
+target_link_libraries(21_test_lock_performance PRIVATE mini_kv_core)
+target_link_libraries(21_test_shared_mutex PRIVATE mini_kv_core)
+target_link_libraries(21_test_kv_store_concurrent PRIVATE mini_kv_core)
+
 
 add_test(
     NAME reactor_server
