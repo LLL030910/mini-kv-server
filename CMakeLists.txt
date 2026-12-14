@@ -82,10 +82,10 @@ add_executable(19_test_event_loop_thread_pool tests/19_test_event_loop_thread_po
 # day 20
 add_executable(20_test_reactor_server tests/20_test_reactor_server.cpp)
 # day 21
-add_executable(21_test_atomic tests/21_test_atomic.cpp)
-add_executable(21_test_lock_performance tests/21_test_lock_performance.cpp)
-add_executable(21_test_shared_mutex tests/21_test_shared_mutex.cpp)
-add_executable(21_test_kv_store_concurrent tests/21_test_kv_store_concurrent.cpp)
+add_executable(21_test_atomic tests/21_tests/21_test_atomic.cpp)
+add_executable(21_test_lock_performance tests/21_tests/21_test_lock_performance.cpp)
+add_executable(21_test_shared_mutex tests/21_tests/21_test_shared_mutex.cpp)
+add_executable(21_test_kv_store_concurrent tests/21_tests/21_test_kv_store_concurrent.cpp)
 
 
 
@@ -191,5 +191,14 @@ add_test(
 add_test(
     NAME test_event_loop_thread_pool
     COMMAND 19_test_event_loop_thread_pool
+)
+add_test(
+    NAME kv_store_concurrent
+    COMMAND 21_test_kv_store_concurrent
+)
+
+add_test(
+    NAME shared_mutex
+    COMMAND 21_test_shared_mutex
 )
 
