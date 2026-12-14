@@ -1,14 +1,14 @@
 #include "kv_store.h"
 
 // 插入或更新键值对
-void KVStore::set(const std::string &key, const std::string &value) {
+void KVStore::set(const std::string& key, const std::string& value) {
     std::lock_guard<std::mutex> lock(mutex_);
 
     data_.insert_or_assign(key, value);
 }
 
 // 根据 key 获取 value
-std::optional<std::string> KVStore::get(const std::string &key) const {
+std::optional<std::string> KVStore::get(const std::string& key) const {
     std::lock_guard<std::mutex> lock(mutex_);
 
     auto it = data_.find(key);
@@ -19,7 +19,7 @@ std::optional<std::string> KVStore::get(const std::string &key) const {
 }
 
 // 删除键值对
-bool KVStore::del(const std::string &key) {
+bool KVStore::del(const std::string& key) {
     std::lock_guard<std::mutex> lock(mutex_);
 
     return data_.erase(key) != 0;
