@@ -21,8 +21,9 @@ add_library(mini_kv_core
     src/acceptor.cpp
     src/tcp_connection.cpp
     src/reactor_server.cpp
-    src/event_loop_thread
-    src/event_loop_thread_pool
+    src/event_loop_thread.cpp
+    src/event_loop_thread_pool.cpp
+    src/sharded_kv_store.cpp
 )
 
 target_include_directories(mini_kv_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -86,6 +87,10 @@ add_executable(21_test_atomic tests/21_tests/21_test_atomic.cpp)
 add_executable(21_test_lock_performance tests/21_tests/21_test_lock_performance.cpp)
 add_executable(21_test_shared_mutex tests/21_tests/21_test_shared_mutex.cpp)
 add_executable(21_test_kv_store_concurrent tests/21_tests/21_test_kv_store_concurrent.cpp)
+# day 22
+add_executable(22_test_sharded_kv_store tests/22_tests/22_test_sharded_kv_store.cpp)
+add_executable(22_test_sharded_performance tests/22_tests/22_test_sharded_performance.cpp)
+add_executable(22_test_hot_key tests/22_tests/22_test_hot_key.cpp)
 
 
 
@@ -138,6 +143,10 @@ target_link_libraries(21_test_atomic PRIVATE mini_kv_core)
 target_link_libraries(21_test_lock_performance PRIVATE mini_kv_core)
 target_link_libraries(21_test_shared_mutex PRIVATE mini_kv_core)
 target_link_libraries(21_test_kv_store_concurrent PRIVATE mini_kv_core)
+#day 22
+target_link_libraries(22_test_sharded_kv_store PRIVATE mini_kv_core)
+target_link_libraries(22_test_sharded_performance PRIVATE mini_kv_core)
+target_link_libraries(22_test_hot_key PRIVATE mini_kv_core)
 
 
 add_test(
@@ -196,9 +205,12 @@ add_test(
     NAME kv_store_concurrent
     COMMAND 21_test_kv_store_concurrent
 )
-
 add_test(
     NAME shared_mutex
     COMMAND 21_test_shared_mutex
+)
+add_test(
+    NAME sharded_kv_store
+    COMMAND 22_test_sharded_kv_store
 )
 
