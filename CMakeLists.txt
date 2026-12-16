@@ -26,6 +26,11 @@ add_library(mini_kv_core
     src/sharded_kv_store.cpp
 )
 
+add_library(
+    benchmark_common STATIC
+    benchmarks/24_benchmark_common.cpp
+)
+
 target_include_directories(mini_kv_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 
@@ -91,6 +96,9 @@ add_executable(21_test_kv_store_concurrent tests/21_tests/21_test_kv_store_concu
 add_executable(22_test_sharded_kv_store tests/22_tests/22_test_sharded_kv_store.cpp)
 add_executable(22_test_sharded_performance tests/22_tests/22_test_sharded_performance.cpp)
 add_executable(22_test_hot_key tests/22_tests/22_test_hot_key.cpp)
+# day 24
+add_executable(24_benchmark_client benchmarks/24_benchmark_client.cpp)
+add_executable(24_benchmark_concurrent_pipeline benchmarks/24_benchmark_concurrent_pipeline.cpp)
 
 
 
@@ -147,6 +155,10 @@ target_link_libraries(21_test_kv_store_concurrent PRIVATE mini_kv_core)
 target_link_libraries(22_test_sharded_kv_store PRIVATE mini_kv_core)
 target_link_libraries(22_test_sharded_performance PRIVATE mini_kv_core)
 target_link_libraries(22_test_hot_key PRIVATE mini_kv_core)
+#day 24
+target_link_libraries(24_benchmark_client PRIVATE benchmark_common)
+target_link_libraries(24_benchmark_concurrent_pipeline PRIVATE benchmark_common)
+
 
 
 add_test(
