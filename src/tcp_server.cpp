@@ -1,8 +1,11 @@
 #include "tcp_server.h"
+
 #include <arpa/inet.h>
+#include <netinet/tcp.h>
+#include <sys/socket.h>
+
 #include <cerrno>
 #include <iostream>
-#include <sys/socket.h>
 #include <system_error>
 #include <utility>
 
@@ -36,7 +39,7 @@ void TcpServer::start() {
     addr.sin_port = htons(port_);
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     // 5. bind()
-    if (bind(listen_fd.get(), reinterpret_cast<const sockaddr *>(&addr),
+    if (bind(listen_fd.get(), reinterpret_cast<const sockaddr*>(&addr),
              sizeof(addr)) == -1) {
         throw std::system_error(errno, std::generic_category(), "bind");
     }
@@ -65,7 +68,7 @@ UniqueFd TcpServer::accept_connection() {
 
         // 2. accept
         int connfd =
-            accept(listen_fd_.get(), reinterpret_cast<sockaddr *>(&client_addr),
+            accept(listen_fd_.get(), reinterpret_cast<sockaddr*>(&client_addr),
                    &client_len);
         if (connfd == -1) {
             if (errno == EINTR) {
@@ -77,6 +80,14 @@ UniqueFd TcpServer::accept_connection() {
         }
         // 成功 accept 后应该立即接管 fd
         UniqueFd client_fd(connfd);
+
+        // 关闭 Nagle 算法，减少小数据发送延迟
+        int enable = 1;
+        if (setsockopt(client_fd.get(), IPPROTO_TCP, TCP_NODELAY, &enable,
+                       sizeof(enable)) == -1) {
+            throw std::system_error(errno, std::generic_category(),
+                                    "setsockopt TCP_NODELAY failed");
+        }
 
         // 打印客户端 IP 和端口
         char ip[INET_ADDRSTRLEN] = {};
