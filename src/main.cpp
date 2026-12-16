@@ -1,16 +1,17 @@
+#include <cassert>
+#include <iostream>
+
 #include "command_handler.h"
 #include "kv_store.h"
 #include "reactor_server.h"
 #include "unique_fd.h"
-#include <cassert>
-#include <iostream>
 
 int main() {
     KVStore store;
 
     ReactorServer server(8080, 3);
 
-    server.set_message_callback([&store](TcpConnection &conn, Buffer &buffer) {
+    server.set_message_callback([&store](TcpConnection& conn, Buffer& buffer) {
         while (!conn.closed()) {
             auto line = buffer.retrieve_line();
 
