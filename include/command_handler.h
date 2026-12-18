@@ -1,9 +1,11 @@
 #ifndef COMMAND_HANDLER_H
 #define COMMAND_HANDLER_H
 
-#include "kv_store.h"
 #include <string>
+#include <string_view>
 
-std::string handle_command(KVStore &store, const std::string &command);
+#include "kv_store.h"
+
+std::string handle_command(KVStore& store, std::string_view command);
 
 #endif
