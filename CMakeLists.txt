@@ -190,6 +190,10 @@ add_test(
     COMMAND test_epoll_poller
 )
 add_test(
+    NAME buffer
+    COMMAND test_buffer
+)
+add_test(
     NAME event_identity
     COMMAND 16_test_event_identity
 )
