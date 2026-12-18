@@ -1,68 +1,102 @@
 #include "command_handler.h"
-#include <sstream>
 
-std::string handle_command(KVStore &store, const std::string &command) {
-    std::istringstream iss(command);
+namespace {
 
-    std::string cmd, extra;
-    std::string key, value;
+constexpr std::string_view kWhitespace = " \t\r\n\v\f";
 
-    // 1：提取命令，处理空消息
-    if (!(iss >> cmd)) {
+std::string_view next_token(std::string_view& input) {
+    // 1:
+    // 使用 find_first_not_of()
+    // 找到第一个非空白字符
+    std::size_t start = input.find_first_not_of(kWhitespace);
+
+    // 2:
+    // 如果所有字符都是空白字符
+    // 清空 input，返回空视图
+    if (start == std::string_view::npos) {
+        input = {};
+        return {};
+    }
+
+    // 3: 跳过前导空白字符
+    input.remove_prefix(start);
+
+    // 4: 使用 find_first_of()
+    // 寻找当前 token 的结束位置
+    std::size_t end = input.find_first_of(kWhitespace);
+
+    // 5: 如果没有找到空白字符
+    // 说明剩余内容都是当前 token
+    if (end == std::string_view::npos) {
+        end = input.size();
+    }
+
+    // 6: 提取 token，并移动 input
+    std::string_view token = input.substr(0, end);
+    input.remove_prefix(end);
+
+    // 7: 返回 token
+    return token;
+}
+
+}  // namespace
+
+std::string handle_command(KVStore& store, std::string_view command) {
+    auto cmd = next_token(command);
+
+    if (cmd.empty()) {
         return "ERR\n";
     }
 
     if (cmd == "PING") {
-        // 2：检查是否存在多余参数
-        if (iss >> extra) {
+        if (!next_token(command).empty()) {
             return "ERR\n";
         }
-        // 返回 PONG\n
+
         return "PONG\n";
+    }
 
-    } else if (cmd == "SET") {
-        // 3：提取 key 和 value
-        if (!(iss >> key >> value)) {
+    if (cmd == "SET") {
+        // 1. 提取 key
+        auto key = next_token(command);
+        // 2. 提取 value
+        auto value = next_token(command);
+
+        // 3. 检查 key 和 value 是否为空
+        if (key.empty() || value.empty()) return "ERR\n";
+        // 4. 检查是否存在额外参数
+        if (!next_token(command).empty()) {
             return "ERR\n";
         }
-        // 检查参数数量
-        if (iss >> extra) {
-            return "ERR\n";
-        }
-        // 调用 store.set()
-        store.set(key, value);
-        // 返回 OK\n
+        // 5. 调用 store.set()
+        store.set(std::string(key), std::string(value));
+
+        // 6. 返回响应
         return "OK\n";
+    }
 
-    } else if (cmd == "GET") {
-        // 4：提取 key
-        if (!(iss >> key)) {
-            return "ERR\n";
-        }
-        // 检查参数数量
-        if (iss >> extra) {
-            return "ERR\n";
-        }
-        // 调用 store.get()
-        auto res = store.get(key);
-        // 根据查询结果返回响应
+    if (cmd == "GET") {
+        // 1. 提取 key
+        auto key = next_token(command);
+
+        // 2. 检查 key 是否为空，是否存在额外参数
+        if (key.empty() || !next_token(command).empty()) return "ERR\n";
+
+        auto res = store.get(std::string(key));
+        // 3. 根据查询结果返回响应
         if (res.has_value()) {
             return *res + "\n";
         } else {
             return "NOT_FOUND\n";
         }
+    }
 
-    } else if (cmd == "DEL") {
-        // 5：提取 key
-        if (!(iss >> key)) {
-            return "ERR\n";
-        }
-        // 检查参数数量
-        if (iss >> extra) {
-            return "ERR\n";
-        }
-        // 调用 store.del()
-        bool res = store.del(key);
+    if (cmd == "DEL") {
+        auto key = next_token(command);
+
+        if (key.empty() || !next_token(command).empty()) return "ERR\n";
+
+        bool res = store.del(std::string(key));
         // 返回 1\n 或 0\n
         return res ? "1\n" : "0\n";
     }
