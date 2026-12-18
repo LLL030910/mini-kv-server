@@ -17,28 +17,35 @@ int main() {
         std::string responses;
 
         while (!conn.closed()) {
-            auto line = buffer.retrieve_line();
+            // 1. 获取完整命令的视图 PING
+            auto line = buffer.peek_line();
 
-            // 当前输入缓冲区没有完整命令 退出循环
+            // 2. 当前输入缓冲区没有完整命令 退出循环
             if (!line.has_value()) {
                 break;
             }
 
-            // 1：执行命令 调用 handle_command()
+            // 3. 记录需要消费的字节数
+            std::size_t consumed = line->size() + 1;
+
+            // 4：执行命令 （需要先解析再消费）
             std::string response = handle_command(store, line.value());
 
-            // 2：追加到response
+            // 5. 消费输入缓冲区中的数据
+            buffer.retrieve(consumed);
+
+            // 6：追加到response
             responses.append(response);
 
             if (responses.size() >= kFlushThreshold) {
-                // 3：提交本批次响应
+                // 7：提交本批次响应
                 conn.send(responses);
 
-                // 4：清空 responses
+                // 8：清空 responses
                 responses.clear();
             }
         }
-        // 5. 将剩余响应统一发送
+        // 9. 将剩余响应统一发送
         if (!conn.closed() && !responses.empty()) {
             conn.send(responses);
         }
