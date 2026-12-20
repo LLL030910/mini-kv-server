@@ -4,6 +4,10 @@ namespace {
 
 constexpr std::string_view kWhitespace = " \t\r\n\v\f";
 
+constexpr bool is_whitespace(char c) noexcept {
+    return c == ' ' || (c >= '\t' && c <= '\r');
+}
+
 std::string_view next_token(std::string_view& input) {
     // 1:
     // 使用 find_first_not_of()
@@ -23,12 +27,20 @@ std::string_view next_token(std::string_view& input) {
 
     // 4: 使用 find_first_of()
     // 寻找当前 token 的结束位置
-    std::size_t end = input.find_first_of(kWhitespace);
+    std::size_t end = 0;
 
-    // 5: 如果没有找到空白字符
-    // 说明剩余内容都是当前 token
-    if (end == std::string_view::npos) {
-        end = input.size();
+    while (end < input.size()) {
+        // 1. 获取当前位置字符
+        char c = input[end];
+
+        // 2. 调用 is_whitespace()
+        //    如果遇到空白字符，退出循环
+        if (is_whitespace(c)) {
+            break;
+        }
+
+        // 3. 移动 end
+        end++;
     }
 
     // 6: 提取 token，并移动 input
