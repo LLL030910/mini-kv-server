@@ -1,3 +1,5 @@
+#include "24_benchmark_common.h"
+
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
