@@ -9,6 +9,9 @@ bin/
 *.obj
 *.so
 *.a
+build-asan
+build-recv64
+build-token
 
 # 忽略 VS Code 配置
 .vscode/
@@ -19,3 +22,5 @@ Thumbs.db
 
 #忽略临时文件
 tmp
+*.data
+*.log
