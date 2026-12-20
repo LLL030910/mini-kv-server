@@ -1,12 +1,15 @@
+#include <unistd.h>
+
 #include <algorithm>
 #include <cmath>
 #include <condition_variable>
+#include <iostream>
 #include <mutex>
 #include <numeric>
 #include <thread>
 #include <vector>
 
-#include "24_benchmark_common.cpp"
+#include "24_benchmark_common.h"
 
 struct BenchmarkConfig {
     std::string ip = "127.0.0.1";
