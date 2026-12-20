@@ -99,6 +99,8 @@ add_executable(22_test_hot_key tests/22_tests/22_test_hot_key.cpp)
 # day 24
 add_executable(24_benchmark_client benchmarks/24_benchmark_client.cpp)
 add_executable(24_benchmark_concurrent_pipeline benchmarks/24_benchmark_concurrent_pipeline.cpp)
+#day 27
+add_executable(27_benchmark_kv benchmarks/27_benchmark_kv.cpp)
 
 
 
@@ -158,6 +160,9 @@ target_link_libraries(22_test_hot_key PRIVATE mini_kv_core)
 #day 24
 target_link_libraries(24_benchmark_client PRIVATE benchmark_common)
 target_link_libraries(24_benchmark_concurrent_pipeline PRIVATE benchmark_common)
+#day 27
+target_link_libraries(27_benchmark_kv PRIVATE benchmark_common mini_kv_core)
+
 
 
 
