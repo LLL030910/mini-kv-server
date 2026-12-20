@@ -1,11 +1,14 @@
 #include "tcp_connection.h"
-#include "io_utils.h"
-#include <iostream>
-#include <stdexcept>
+
 #include <sys/socket.h>
 #include <unistd.h>
 
-TcpConnection::TcpConnection(EventLoop &loop, UniqueFd fd)
+#include <iostream>
+#include <stdexcept>
+
+#include "io_utils.h"
+
+TcpConnection::TcpConnection(EventLoop& loop, UniqueFd fd)
     : loop_(loop), fd_(std::move(fd)), channel_(fd_.get()) {
     if (fd_.get() < 0) {
         throw std::invalid_argument("invalid connection fd");
@@ -16,10 +19,8 @@ TcpConnection::TcpConnection(EventLoop &loop, UniqueFd fd)
 TcpConnection::~TcpConnection() { stop(); }
 
 void TcpConnection::start() {
-    if (closed_)
-        throw std::logic_error("connection already closed");
-    if (started_)
-        return;
+    if (closed_) throw std::logic_error("connection already closed");
+    if (started_) return;
     channel_.enable_reading();
     channel_.enable_et();
 
@@ -32,8 +33,7 @@ void TcpConnection::start() {
     started_ = true;
 }
 void TcpConnection::stop() {
-    if (!started_)
-        return;
+    if (!started_) return;
     loop_.remove_channel(channel_);
     started_ = false;
 }
@@ -51,8 +51,7 @@ void TcpConnection::set_close_callback(CloseCallback cb) {
 
 void TcpConnection::handle_close() {
     // 1. 检查是否已经关闭，防止重复关闭
-    if (closed_)
-        return;
+    if (closed_) return;
 
     // 2. 设置 closed_
     closed_ = true;
@@ -70,10 +69,10 @@ void TcpConnection::handle_close() {
 }
 
 void TcpConnection::handle_read() {
-    if (closed_)
-        return;
+    if (closed_) return;
 
-    char buf[4096];
+    // char buf[4096];
+    char buf[64 * 1024];
     while (true) {
         // 1: 调用 recv
         ssize_t n = recv(fd_.get(), buf, sizeof(buf), 0);
@@ -90,8 +89,7 @@ void TcpConnection::handle_read() {
             break;
         } else {
             // 4: EINTR 则 continue
-            if (errno == EINTR)
-                continue;
+            if (errno == EINTR) continue;
             // 5: EAGAIN 或 EWOULDBLOCK
             else if (errno == EAGAIN || errno == EWOULDBLOCK)
                 break;
@@ -110,8 +108,7 @@ void TcpConnection::handle_read() {
         message_callback_(*this, input_buffer_);
     }
     // 在message_callback_中可能调用send,发送失败可能调用handle_close
-    if (closed_)
-        return;
+    if (closed_) return;
     if (peer_eof_) {
         // 禁止继续监听读事件
         channel_.disable_reading();
@@ -129,11 +126,9 @@ void TcpConnection::handle_read() {
 void TcpConnection::handle_write() {
     // std::cerr << "[handle_write] enter, pending="
     //           << output_buffer_.readable_bytes() << '\n';
-    if (closed_)
-        return;
+    if (closed_) return;
 
     while (!output_buffer_.empty()) {
-
         // 1：使用 send() 发送 output_buffer
         // 使用 peek()、readable_bytes()
         // flags 使用 MSG_NOSIGNAL
@@ -158,8 +153,7 @@ void TcpConnection::handle_write() {
         if (n == -1) {
             // 4：如果 errno == EINTR
             // 继续重试
-            if (errno == EINTR)
-                continue;
+            if (errno == EINTR) continue;
             // 5：如果 errno == EAGAIN 或 EWOULDBLOCK
             // 等待下一次 POLLOUT
             else if (errno == EAGAIN || errno == EWOULDBLOCK) {
@@ -190,12 +184,10 @@ void TcpConnection::handle_write() {
     }
 }
 
-void TcpConnection::send(const std::string &data) {
-    if (data.empty())
-        return;
+void TcpConnection::send(const std::string& data) {
+    if (data.empty()) return;
 
-    if (!started_)
-        throw std::logic_error("tcp connection not started");
+    if (!started_) throw std::logic_error("tcp connection not started");
 
     std::size_t written = 0;
 
