@@ -1,7 +1,8 @@
-#include "command_handler.h"
-#include "kv_store.h"
 #include <cassert>
 #include <iostream>
+
+#include "command_handler.h"
+#include "kv_store.h"
 
 void test_ping() {
     KVStore store;
@@ -148,6 +149,30 @@ void test_invalid_del() {
     std::cout << "test_invalid_del passed\n";
 }
 
+void test_whitespace() {
+    KVStore store;
+
+    assert(handle_command(store, "  PING  ") == "PONG\n");
+
+    assert(handle_command(store, "\tPING\t") == "PONG\n");
+
+    assert(handle_command(store, "SET\tname\tAlice") == "OK\n");
+
+    assert(handle_command(store, "GET   name") == "Alice\n");
+
+    assert(handle_command(store, "GET\rname") == "Alice\n");
+
+    assert(handle_command(store, "GET\vname") == "Alice\n");
+
+    assert(handle_command(store, "GET\fname") == "Alice\n");
+
+    assert(handle_command(store, "SET name Bob extra") == "ERR\n");
+
+    assert(handle_command(store, "GET name") == "Alice\n");
+
+    std::cout << "test_whitespace passed\n";
+}
+
 int main() {
     test_ping();
     test_set_get();
@@ -161,4 +186,5 @@ int main() {
     test_empty_command();
     test_invalid_set();
     test_invalid_del();
+    test_whitespace();
 }
