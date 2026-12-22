@@ -16,7 +16,8 @@ int main() {
     server.set_message_callback([&store](TcpConnection& conn, Buffer& buffer) {
         std::string responses;
 
-        while (!conn.closed()) {
+        // 没有关闭 && 没有暂停读取（暂停读取时不应该处理命令）
+        while (!conn.closed() && !conn.reading_paused()) {
             // 1. 获取完整命令的视图 PING
             auto line = buffer.peek_line();
 
