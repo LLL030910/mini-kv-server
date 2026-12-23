@@ -101,7 +101,8 @@ add_executable(24_benchmark_client benchmarks/24_benchmark_client.cpp)
 add_executable(24_benchmark_concurrent_pipeline benchmarks/24_benchmark_concurrent_pipeline.cpp)
 #day 27
 add_executable(27_benchmark_kv benchmarks/27_benchmark_kv.cpp)
-
+#day 28
+add_executable(28_test_backpressure tests/28_tests/28_test_backpressure.cpp)
 
 
 target_link_libraries(test_io_utils PRIVATE mini_kv_core)
@@ -162,7 +163,8 @@ target_link_libraries(24_benchmark_client PRIVATE benchmark_common)
 target_link_libraries(24_benchmark_concurrent_pipeline PRIVATE benchmark_common)
 #day 27
 target_link_libraries(27_benchmark_kv PRIVATE benchmark_common mini_kv_core)
-
+#day 27
+target_link_libraries(28_test_backpressure PRIVATE mini_kv_core)
 
 
 
@@ -223,6 +225,10 @@ add_test(
     COMMAND 19_test_event_loop_thread_pool
 )
 add_test(
+    NAME multithread_reactor_server
+    COMMAND 20_test_reactor_server
+)
+add_test(
     NAME kv_store_concurrent
     COMMAND 21_test_kv_store_concurrent
 )
@@ -234,4 +240,7 @@ add_test(
     NAME sharded_kv_store
     COMMAND 22_test_sharded_kv_store
 )
-
+add_test(
+    NAME backpressure
+    COMMAND 28_test_backpressure
+)
