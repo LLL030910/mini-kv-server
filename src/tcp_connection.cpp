@@ -69,7 +69,8 @@ void TcpConnection::handle_close() {
 }
 
 void TcpConnection::handle_read() {
-    if (closed_) return;
+    // 如果收到 EOF 说明内核接收缓冲区已没有数据了
+    if (closed_ || reading_paused_ || peer_eof_) return;
 
     // char buf[4096];
     char buf[64 * 1024];
@@ -124,8 +125,6 @@ void TcpConnection::handle_read() {
 }
 
 void TcpConnection::handle_write() {
-    // std::cerr << "[handle_write] enter, pending="
-    //           << output_buffer_.readable_bytes() << '\n';
     if (closed_) return;
 
     while (!output_buffer_.empty()) {
@@ -135,11 +134,29 @@ void TcpConnection::handle_write() {
         ssize_t n = ::send(fd_.get(), output_buffer_.peek(),
                            output_buffer_.readable_bytes(), MSG_NOSIGNAL);
 
-        // 2：如果 n > 0
-        // 使用 retrieve(n) 移除成功发送的数据
-        // 继续尝试发送
+        // 2：如果 n > 0 使用 retrieve(n) 移除成功发送的数据
         if (n > 0) {
+            // 2.1 消费已经成功发送的数据
             output_buffer_.retrieve(static_cast<size_t>(n));
+
+            // 2.2 判断是否满足低水位恢复条件
+            if (reading_paused_ && pending_output_bytes() <= kLowWaterMark) {
+                // 2.3 恢复读取
+                resume_reading();
+
+                // 2.4 判断是否已经成功解除暂停状态
+                // 2.5 判断 input_buffer_ 中是否还有数据
+                // 2.6 判断是否设置了 message_callback_
+                if (!reading_paused_ && !input_buffer_.empty() &&
+                    message_callback_) {
+                    // 2.7 主动调用 message_callback_
+                    message_callback_(*this, input_buffer_);
+                }
+
+                // 8. 回调结束后检查连接是否已经关闭 (可能在回调中关闭连接)
+                if (closed_) return;
+            }
+
             continue;
         }
 
@@ -170,8 +187,6 @@ void TcpConnection::handle_write() {
         }
     }
     if (output_buffer_.empty()) {
-        // std::cerr << "[handle_write] buffer empty, peer_eof=" << peer_eof_
-        //           << '\n';
         if (peer_eof_) {
             handle_close();
             return;
@@ -226,16 +241,103 @@ void TcpConnection::send(const std::string& data) {
 
     // 2. 保存所有尚未发送的数据
     if (written < data.size()) {
-        output_buffer_.append(data.data() + written, data.size() - written);
+        // 2.1 计算本次需要追加的数据量 remaining
+        std::size_t remaining = data.size() - written;
+
+        // 2.2 获取当前已经积压的数据量 pending
+        std::size_t pending = pending_output_bytes();
+
+        // 2.3 判断追加后是否会超过硬上限
+        if (pending > kMaxOutputBufferSize ||
+            remaining > kMaxOutputBufferSize - pending) {
+            // 2.4 如果超过上限
+            //     打印提示信息
+            //     调用 handle_close()
+#ifndef NDEBUG
+            std::cout << "[send] pending byte size great than 8MB" << std::endl;
+#endif
+            this->handle_close();
+            return;
+        } else {
+            // 2.5 如果没有超过上限
+            //     将剩余数据追加到 output_buffer_
+            output_buffer_.append(data.data() + written, remaining);
+        }
 
         // 3. 开启 EPOLLOUT
         if (!channel_.is_writing()) {
             channel_.enable_writing();
             loop_.update_channel(channel_);
         }
+
+        // 4. 检查是否达到高水位
+        // 4.1 获取最新积压数据量
+        pending = pending_output_bytes();
+        // 4.2 如果达到或超过 kHighWaterMark
+        if (pending >= kHighWaterMark) {
+            // 4.3 调用 pause_reading()
+            pause_reading();
+        }
     }
 }
 
 std::size_t TcpConnection::pending_output_bytes() const {
     return output_buffer_.readable_bytes();
+}
+
+void TcpConnection::pause_reading() {
+    // 1. 如果连接已经关闭，直接返回
+    if (closed()) return;
+
+    // 2. 如果已经暂停读取，直接返回
+    if (reading_paused_) return;
+
+    // 3. 设置 reading_paused_ = true
+    //    即使收到 EOF，也需要暂停业务处理
+    reading_paused_ = true;
+
+    // 4. 如果尚未收到 EOF
+    if (!peer_eof_) {
+        // 5. 调用 channel_.disable_reading()
+        channel_.disable_reading();
+        // 6. 调用 loop_.update_channel(channel_)
+        loop_.update_channel(channel_);
+    }
+
+    // 7. Debug 模式下打印当前积压字节数
+#ifndef NDEBUG
+    std::cout << "[pause_reading] pending bytes: " << pending_output_bytes()
+              << " peer_eof: " << peer_eof_ << std::endl;
+#endif
+}
+
+bool TcpConnection::reading_paused() const noexcept {
+    // 返回当前暂停状态
+    return reading_paused_;
+}
+
+void TcpConnection::resume_reading() {
+    // 1. 如果已经关闭，直接返回
+    if (closed()) return;
+
+    // 2. 如果当前没有暂停读取，直接返回
+    if (!reading_paused_) return;
+
+    // 3. 设置 reading_paused_ = false
+    //    允许继续处理 input_buffer_ 中已有的数据
+    reading_paused_ = false;
+
+    // 4. 如果尚未收到 EOF
+    if (!peer_eof_) {
+        // 5. 重新开启 EPOLLIN
+        channel_.enable_reading();
+        // 6. 调用 loop_.update_channel(channel_)
+        loop_.update_channel(channel_);
+    }
+
+    // 7. Debug 模式下打印当前积压数据量
+#ifndef NDEBUG
+    std::cout << "[resume_reading] pending bytes: " << pending_output_bytes()
+              << " peer_eof: " << peer_eof_ << '\n';
+#endif
 }
