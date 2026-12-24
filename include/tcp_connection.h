@@ -35,6 +35,7 @@ public:
     void send(const std::string& data);
 
     std::size_t pending_output_bytes() const;
+    std::size_t pending_input_bytes() const;  // 查询输入缓冲区可读字节
 
     bool reading_paused() const noexcept;  // 查询当前是否因为背压而暂停读取
 
@@ -61,12 +62,15 @@ private:
     bool closed_ = false;          // TcpConnection 是否已经真正关闭。
     bool reading_paused_ = false;  // 是否因为背压而暂停读取
 
-    // 输出缓冲区硬上限 8 MB
+    // 输出缓冲区硬上限 8MB
     static constexpr std::size_t kMaxOutputBufferSize = 8 * 1024 * 1024;
-    // 输出缓冲区 低水位
+    // 输出缓冲区 高水位 4MB
     static constexpr std::size_t kHighWaterMark = 4 * 1024 * 1024;
-    // 输出缓冲区 高水位
+    // 输出缓冲区 低水位 2MB
     static constexpr std::size_t kLowWaterMark = 2 * 1024 * 1024;
+
+    // 输入缓冲区硬上限 4MB
+    static constexpr std::size_t kMaxInputBufferSize = 4 * 1024 * 1024;
 };
 
 #endif
