@@ -80,8 +80,28 @@ void TcpConnection::handle_read() {
 
         // 2: n > 0
         if (n > 0) {
-            input_buffer_.append(buf, static_cast<std::size_t>(n));
-            // 读取成功后继续读取，直到EAGAIN
+            // 2.1 将 n 转换为 std::size_t 类型
+            std::size_t received = static_cast<std::size_t>(n);
+
+            // 2.2 获取当前输入缓冲区积压量
+            std::size_t pending = pending_input_bytes();
+
+            // 2.3 判断追加后是否会超过输入缓冲区硬上限
+            if (pending > kMaxInputBufferSize ||
+                received > kMaxInputBufferSize - pending) {
+                // 2.4 如果超过上限
+#ifndef NDEBUG
+                std::cout << "[handle_read] input buffer limit exceeded"
+                          << " pending=" << pending << " received=" << received
+                          << std::endl;
+#endif
+                handle_close();
+                return;
+            }
+            // 2.5 如果没有超过上限，将数据追加到 input_buffer_
+            input_buffer_.append(buf, received);
+
+            // 2.6 继续读取, 直到EAGAIN
             continue;
         }
         // 3: n == 0 设置 peer_eof = true
@@ -283,6 +303,10 @@ void TcpConnection::send(const std::string& data) {
 
 std::size_t TcpConnection::pending_output_bytes() const {
     return output_buffer_.readable_bytes();
+}
+
+std::size_t TcpConnection::pending_input_bytes() const {
+    return input_buffer_.readable_bytes();
 }
 
 void TcpConnection::pause_reading() {
