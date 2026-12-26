@@ -39,6 +39,8 @@ public:
 
     bool reading_paused() const noexcept;  // 查询当前是否因为背压而暂停读取
 
+    void close();  // 对外提供访问 handle_close() 接口
+
 private:
     void handle_read();
     void handle_write();
