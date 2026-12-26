@@ -255,18 +255,50 @@ def test_large_pipeline(count):
             # 10. 打印超时信息
             print("timeout")
 
-# if __name__ == "__main__":
-    # test_normal_command()
-    # test_exact_command_limit()
-    # test_command_too_long()
-    # test_too_long_without_newline()
-    # test_split_exact_command()
-    # test_multiple_valid_commands()
-    
-if __name__ == "__main__":
-    for count in [6, 8, 10, 20, 40]:
-        print("=" * 50)
+def test_client_isolation():
+    with connect_server() as client_a, \
+         connect_server() as client_b:
 
+        # 1. 客户端 B 发送 PING，验证 PONG
+        client_b.sendall(b"PING\n")
+        resp = recv_line(client_b)
+        assert(resp == b"PONG\n")
+
+        # 2. 客户端 A 发送超过 1 MiB 的命令
+        command, value = make_set_command(1 * 1024 * 1024 + 1)
+        client_a.sendall(command)
+
+        # 3. 验证客户端 A 被关闭
+        expect_closed(client_a)
+
+        # 4. 客户端 B 再次发送 PING，验证 PONG
+        client_b.sendall(b"PING\n")
+        resp = recv_line(client_b)
+        assert(resp == b"PONG\n")
+
+        # 5. 客户端 B 执行 SET 和 GET
+        #    验证服务器仍然能够正常处理业务
+        client_b.sendall(b"SET name Alice\n")
+        resp = recv_line(client_b)
+        assert(resp == b"OK\n")
+
+        client_b.sendall(b"GET name\n")
+        resp = recv_line(client_b)
+        assert(resp == b"Alice\n")
+
+        # 6. 打印 PASS
+        print("test_client_isolation PASS")
+
+if __name__ == "__main__":
+    test_normal_command()
+    test_exact_command_limit()
+    test_command_too_long()
+    test_too_long_without_newline()
+    test_split_exact_command()
+    test_multiple_valid_commands()
+    test_client_isolation()
+
+    for count in [6, 8, 10, 20, 40]:
         test_large_pipeline(count)
 
-        time.sleep(1)
+    print("All command limit tests PASS")
