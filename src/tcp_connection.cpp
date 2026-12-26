@@ -72,7 +72,6 @@ void TcpConnection::handle_read() {
     // 如果收到 EOF 说明内核接收缓冲区已没有数据了
     if (closed_ || reading_paused_ || peer_eof_) return;
 
-    // char buf[4096];
     char buf[64 * 1024];
     while (true) {
         // 1: 调用 recv
@@ -101,7 +100,18 @@ void TcpConnection::handle_read() {
             // 2.5 如果没有超过上限，将数据追加到 input_buffer_
             input_buffer_.append(buf, received);
 
-            // 2.6 继续读取, 直到EAGAIN
+            // 2.6 如果设置了 message_callback_  立即调用业务回调
+            if (message_callback_) {
+                message_callback_(*this, input_buffer_);
+            }
+
+            // 2.7 检查业务回调是否导致连接关闭
+            if (closed_) return;
+
+            // 2.8 检查业务回调是否触发输出背压
+            if (reading_paused_) return;
+
+            // 2.9 继续读取, 直到EAGAIN
             continue;
         }
         // 3: n == 0 设置 peer_eof = true
@@ -112,8 +122,9 @@ void TcpConnection::handle_read() {
             // 4: EINTR 则 continue
             if (errno == EINTR) continue;
             // 5: EAGAIN 或 EWOULDBLOCK
-            else if (errno == EAGAIN || errno == EWOULDBLOCK)
-                break;
+            else if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                return;
+            }
             // 6: 其他错误  打印错误信息
             else {
                 std::cerr << "Client " << fd_.get() << " recv error: "
@@ -124,23 +135,19 @@ void TcpConnection::handle_read() {
         }
     }
 
-    // 缓冲区中有数据，并且设置了业务回调
-    if (!input_buffer_.empty() && message_callback_) {
-        message_callback_(*this, input_buffer_);
-    }
     // 在message_callback_中可能调用send,发送失败可能调用handle_close
     if (closed_) return;
-    if (peer_eof_) {
-        // 禁止继续监听读事件
-        channel_.disable_reading();
 
-        if (!output_buffer_.empty()) {
-            // 还有响应数据，继续等待 EPOLLOUT
-            loop_.update_channel(channel_);
-        } else {
-            // 没有待发送数据，可以关闭连接
-            handle_close();
-        }
+    // 只有收到 EOF 才会执行到这里
+    // 禁止继续监听读事件
+    channel_.disable_reading();
+
+    if (!output_buffer_.empty()) {
+        // 还有响应数据，继续等待 EPOLLOUT
+        loop_.update_channel(channel_);
+    } else {
+        // 没有待发送数据，可以关闭连接
+        handle_close();
     }
 }
 
@@ -364,4 +371,12 @@ void TcpConnection::resume_reading() {
     std::cout << "[resume_reading] pending bytes: " << pending_output_bytes()
               << " peer_eof: " << peer_eof_ << '\n';
 #endif
+}
+
+void TcpConnection::close() {
+    // 1. 检查当前线程是否为连接所属 EventLoop 线程
+    loop_.assert_in_loop_thread();
+
+    // 2. 调用 handle_close()
+    handle_close();
 }
