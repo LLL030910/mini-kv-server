@@ -105,6 +105,8 @@ add_executable(27_benchmark_kv benchmarks/27_benchmark_kv.cpp)
 add_executable(28_test_backpressure tests/28_tests/28_test_backpressure.cpp)
 #day 29
 add_executable(29_test_input_limit tests/29_tests/29_test_input_limit.cpp)
+#day 30
+add_executable(30_test_timerfd tests/30_tests/30_test_timerfd.cpp)
 
 
 target_link_libraries(test_io_utils PRIVATE mini_kv_core)
@@ -169,6 +171,8 @@ target_link_libraries(27_benchmark_kv PRIVATE benchmark_common mini_kv_core)
 target_link_libraries(28_test_backpressure PRIVATE mini_kv_core)
 #day 29
 target_link_libraries(29_test_input_limit PRIVATE mini_kv_core)
+#day 30
+target_link_libraries(30_test_timerfd PRIVATE mini_kv_core)
 
 
 
@@ -251,4 +255,8 @@ add_test(
 add_test(
     NAME input_limit
     COMMAND 29_test_input_limit
+)
+add_test(
+    NAME timerfd
+    COMMAND 30_test_timerfd
 )
